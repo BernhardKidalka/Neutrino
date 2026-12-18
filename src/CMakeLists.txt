@@ -34,6 +34,11 @@ else()
 	endif()
 endif()
 
+# Run with the build directory as the working directory so relative asset paths resolve.
+set_target_properties(Neutrino PROPERTIES
+	VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+)
+
 # Platform-specific properties
 if(WIN32)
 	# Windows console application

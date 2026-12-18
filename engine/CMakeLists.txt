@@ -85,4 +85,73 @@ elseif(APPLE)
 	)
 endif()
 
+# ==============================================================================
+# Slang shader compilation
+# ===============================================================================
+
+find_program(SLANGC_EXECUTABLE
+	NAMES slangc slangc.exe
+	HINTS
+		"$ENV{VULKAN_SDK}/Bin"
+		"$ENV{VULKAN_SDK}/bin"
+)
+
+if(NOT SLANGC_EXECUTABLE)
+	message(FATAL_ERROR "slangc was not found. Install the Slang SDK or add slangc to PATH.")
+endif()
+
+set(SLANG_SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shaders")
+file(GLOB SLANG_SHADER_SOURCES CONFIGURE_DEPENDS "${SLANG_SHADER_DIR}/*.slang")
+set(SLANG_SHADER_ENTRYPOINT_SOURCES
+	composite.slang
+	forward_plus_cull.slang
+	hrtf.slang
+	imgui.slang
+	lighting.slang
+	pbr.slang
+	pbr_android.slang
+	pbr_full.slang
+	physics.slang
+	ray_query.slang
+	texturedMesh.slang
+)
+set(SLANG_SHADER_OUTPUTS)
+set(SLANG_SHADER_BUILD_DIR "${CMAKE_BINARY_DIR}/engine/shaders")
+set(SLANG_SHADER_RUNTIME_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/engine/shaders")
+
+foreach(shader_file IN LISTS SLANG_SHADER_ENTRYPOINT_SOURCES)
+	get_filename_component(shader_name "${shader_file}" NAME_WE)
+	set(shader_source "${SLANG_SHADER_DIR}/${shader_file}")
+	set(shader_output "${SLANG_SHADER_DIR}/${shader_name}.spv")
+	set(build_shader_output "${SLANG_SHADER_BUILD_DIR}/${shader_name}.spv")
+	set(runtime_shader_output "${SLANG_SHADER_RUNTIME_DIR}/${shader_name}.spv")
+
+	add_custom_command(
+		OUTPUT "${shader_output}"
+		COMMAND "${SLANGC_EXECUTABLE}"
+			"${shader_source}"
+			-target spirv
+			"-I${SLANG_SHADER_DIR}"
+			-o "${shader_output}"
+		DEPENDS ${SLANG_SHADER_SOURCES}
+		COMMENT "Compiling ${shader_file} to SPIR-V"
+		VERBATIM
+	)
+
+	add_custom_command(
+		OUTPUT "${build_shader_output}" "${runtime_shader_output}"
+		COMMAND "${CMAKE_COMMAND}" -E make_directory "${SLANG_SHADER_BUILD_DIR}" "${SLANG_SHADER_RUNTIME_DIR}"
+		COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${shader_output}" "${build_shader_output}"
+		COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${shader_output}" "${runtime_shader_output}"
+		DEPENDS "${shader_output}"
+		COMMENT "Staging ${shader_name}.spv for runtime"
+		VERBATIM
+	)
+
+	list(APPEND SLANG_SHADER_OUTPUTS "${build_shader_output}" "${runtime_shader_output}")
+endforeach()
+
+add_custom_target(NeutrinoShaders ALL DEPENDS ${SLANG_SHADER_OUTPUTS})
+add_dependencies(NeutrinoEngine NeutrinoShaders)
+
 message(STATUS "NeutrinoEngine library configured")

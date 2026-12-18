@@ -18,7 +18,7 @@
 // Project       : Neutrino Engine
 // File          : Neutrino\engine\renderer\renderer_pipelines.cpp
 // Modifications : B. Kidalka
-// Date          : 2026-11-13
+// Date          : 2026-12-18
 // Language      : C++
 // Description   : Renderer pipelines implementation.
 //
@@ -102,7 +102,7 @@ namespace Neutrino
         try 
         {
             // read shader code (reverted to use the Slang-compiled texturedMesh shader)
-            auto shaderCode = ReadFile("shaders/texturedMesh.spv");
+            auto shaderCode = ReadFile("engine/shaders/texturedMesh.spv");
 
             // create shader module
             vk::raii::ShaderModule shaderModule = createShaderModule(shaderCode);
