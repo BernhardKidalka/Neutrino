@@ -85,9 +85,11 @@ Neutrino/
 │   │    ├── renderer_core.cpp
 │   │    ├── renderer_pipelines.cpp
 │   │    └── renderer_utils.cpp
-│   └── resources/
-│        ├── memory_pool.cpp
-│        └── memory_pool.h
+│   ├── resources/
+│   │    ├── memory_pool.cpp
+│   │    └── memory_pool.h
+│   └── shaders/
+│        └── *.slang
 └── src/
     ├── CMakeLists.txt          # Executable configuration
     └── main.cpp
