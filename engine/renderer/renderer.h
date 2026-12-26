@@ -145,6 +145,8 @@ namespace Neutrino
         bool createPBRDescriptorSetLayout();
         // create PBR pipeline for physically based rendering
         bool createPBRPipeline();
+        // create lighting pipeline
+        bool createLightingPipeline();
 
         ///////////////////////////////////////////////////////////////////////
         // renderer utils ...
@@ -300,6 +302,8 @@ namespace Neutrino
         // shares descriptor layouts and vertex input with the PBR pipelines but uses
         // a dedicated fragment shader entry point for more stable glass shading
         vk::raii::Pipeline          glassGraphicsPipeline_ { nullptr };
+        vk::raii::PipelineLayout    lightingPipelineLayout_ { nullptr };
+        vk::raii::Pipeline          lightingPipeline_ { nullptr };
 
     };
 }

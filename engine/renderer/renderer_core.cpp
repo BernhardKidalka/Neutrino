@@ -186,6 +186,13 @@ namespace Neutrino
             return false;
         }
 
+        // create the lighting pipeline
+        if (!createLightingPipeline()) 
+        {
+            Logger::Error("Failed to create lighting pipeline");
+            return false;
+        }
+
         initialized_ = true;
         Logger::Info("Renderer initialized successfully.");
         return true;

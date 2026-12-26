@@ -821,5 +821,181 @@ namespace Neutrino
             return false;
         }
     }
+    
+    // create lighting pipeline
+    bool Renderer::createLightingPipeline() 
+    {
+        try 
+        {
+            // read shader code
+            auto shaderCode = ReadFile("engine/shaders/lighting.spv");
+
+            // create shader module
+            vk::raii::ShaderModule shaderModule = createShaderModule(shaderCode);
+
+            // create shader stage info ...
+            vk::PipelineShaderStageCreateInfo vertShaderStageInfo{};
+            vertShaderStageInfo.sType = vk::StructureType::ePipelineShaderStageCreateInfo;
+            vertShaderStageInfo.stage = vk::ShaderStageFlagBits::eVertex;
+            vertShaderStageInfo.module = *shaderModule;
+            vertShaderStageInfo.pName = "VSMain";
+
+            vk::PipelineShaderStageCreateInfo fragShaderStageInfo{};
+            fragShaderStageInfo.sType = vk::StructureType::ePipelineShaderStageCreateInfo;
+            fragShaderStageInfo.stage = vk::ShaderStageFlagBits::eFragment;
+            fragShaderStageInfo.module = *shaderModule;
+            fragShaderStageInfo.pName = "PSMain";
+
+            vk::PipelineShaderStageCreateInfo shaderStages[] = { vertShaderStageInfo, fragShaderStageInfo };
+
+            // create vertex input info ...
+            auto bindingDescription = Vertex::getBindingDescription();
+            auto attributeDescriptions = Vertex::getAttributeDescriptions();
+
+            vk::PipelineVertexInputStateCreateInfo vertexInputInfo
+            {
+                .vertexBindingDescriptionCount = 1,
+                .pVertexBindingDescriptions = &bindingDescription,
+                .vertexAttributeDescriptionCount = static_cast<uint32_t>(attributeDescriptions.size()),
+                .pVertexAttributeDescriptions = attributeDescriptions.data()
+            };
+
+            // create input assembly info ...
+            vk::PipelineInputAssemblyStateCreateInfo inputAssembly
+            {
+                .topology = vk::PrimitiveTopology::eTriangleList,
+                .primitiveRestartEnable = VK_FALSE
+            };
+
+            // create viewport state info ...
+            vk::PipelineViewportStateCreateInfo viewportState
+            {
+                .viewportCount = 1,
+                .scissorCount = 1
+            };
+
+            // create rasterization state info ...
+            vk::PipelineRasterizationStateCreateInfo rasterizer
+            {
+                .depthClampEnable = VK_FALSE,
+                .rasterizerDiscardEnable = VK_FALSE,
+                .polygonMode = vk::PolygonMode::eFill,
+                .cullMode = vk::CullModeFlagBits::eNone,
+                .frontFace = vk::FrontFace::eCounterClockwise,
+                .depthBiasEnable = VK_FALSE,
+                .lineWidth = 1.0f
+            };
+
+            // create multisample state info ...
+            vk::PipelineMultisampleStateCreateInfo multisampling
+            {
+                .rasterizationSamples = vk::SampleCountFlagBits::e1,
+                .sampleShadingEnable = VK_FALSE
+            };
+
+            // create depth stencil state info ...
+            vk::PipelineDepthStencilStateCreateInfo depthStencil
+            {
+                .depthTestEnable = VK_TRUE,
+                .depthWriteEnable = VK_TRUE,
+                .depthCompareOp = vk::CompareOp::eLess,
+                .depthBoundsTestEnable = VK_FALSE,
+                .stencilTestEnable = VK_FALSE
+            };
+
+            // create a color blend attachment state ...
+            vk::PipelineColorBlendAttachmentState colorBlendAttachment
+            {
+                .blendEnable = VK_TRUE,
+                .srcColorBlendFactor = vk::BlendFactor::eSrcAlpha,
+                .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+                .colorBlendOp = vk::BlendOp::eAdd,
+                .srcAlphaBlendFactor = vk::BlendFactor::eOne,
+                .dstAlphaBlendFactor = vk::BlendFactor::eZero,
+                .alphaBlendOp = vk::BlendOp::eAdd,
+                .colorWriteMask = 
+                    vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA
+            };
+
+            // create color blend state info ...
+            vk::PipelineColorBlendStateCreateInfo colorBlending
+            {
+                .logicOpEnable = VK_FALSE,
+                .logicOp = vk::LogicOp::eCopy,
+                .attachmentCount = 1,
+                .pAttachments = &colorBlendAttachment
+            };
+
+            // create dynamic state info ...
+            std::vector dynamicStates = 
+            {
+                vk::DynamicState::eViewport,
+                vk::DynamicState::eScissor
+            };
+
+            vk::PipelineDynamicStateCreateInfo dynamicState
+            {
+                .dynamicStateCount = static_cast<uint32_t>(dynamicStates.size()),
+                .pDynamicStates = dynamicStates.data()
+            };
+
+            // create push constant range for material properties ...
+            vk::PushConstantRange pushConstantRange
+            {
+                .stageFlags = vk::ShaderStageFlagBits::eFragment,
+                .offset = 0,
+                .size = sizeof(MaterialProperties)
+            };
+
+            // create pipeline layout ...
+            vk::PipelineLayoutCreateInfo pipelineLayoutInfo
+            {
+                .setLayoutCount = 1,
+                .pSetLayouts = &*descriptorSetLayout_,
+                .pushConstantRangeCount = 1,
+                .pPushConstantRanges = &pushConstantRange
+            };
+
+            lightingPipelineLayout_ = vk::raii::PipelineLayout(device_, pipelineLayoutInfo);
+
+            // create pipeline rendering info ...
+            vk::Format depthFormat = findDepthFormat();
+
+            vk::PipelineRenderingCreateInfo pipelineRenderingInfo{};
+            pipelineRenderingInfo.sType = vk::StructureType::ePipelineRenderingCreateInfo;
+            pipelineRenderingInfo.colorAttachmentCount = 1;
+            pipelineRenderingInfo.pColorAttachmentFormats = &swapChainImageFormat_;
+            pipelineRenderingInfo.depthAttachmentFormat = depthFormat;
+            pipelineRenderingInfo.stencilAttachmentFormat = vk::Format::eUndefined;
+
+            // create graphics pipeline ...
+            vk::PipelineRasterizationStateCreateInfo rasterizerBack = rasterizer;
+            rasterizerBack.cullMode = vk::CullModeFlagBits::eBack;
+
+            vk::GraphicsPipelineCreateInfo pipelineInfo{};
+            pipelineInfo.sType = vk::StructureType::eGraphicsPipelineCreateInfo;
+            pipelineInfo.pNext = &pipelineRenderingInfo;
+            pipelineInfo.stageCount = 2;
+            pipelineInfo.pStages = shaderStages;
+            pipelineInfo.pVertexInputState = &vertexInputInfo;
+            pipelineInfo.pInputAssemblyState = &inputAssembly;
+            pipelineInfo.pViewportState = &viewportState;
+            pipelineInfo.pRasterizationState = &rasterizerBack;
+            pipelineInfo.pMultisampleState = &multisampling;
+            pipelineInfo.pDepthStencilState = &depthStencil;
+            pipelineInfo.pColorBlendState = &colorBlending;
+            pipelineInfo.pDynamicState = &dynamicState;
+            pipelineInfo.layout = *lightingPipelineLayout_;
+
+            lightingPipeline_ = vk::raii::Pipeline(device_, nullptr, pipelineInfo);
+            
+            return true;
+        }
+        catch (const std::exception& e) 
+        {
+            Logger::Error("Failed to create lighting pipeline: " + std::string(e.what()));
+            return false;
+        }
+    }
 
 }
