@@ -18,7 +18,7 @@
 // Project       : Neutrino Engine
 // File          : Neutrino\engine\renderer\renderer.h
 // Modifications : B. Kidalka
-// Date          : 2026-11-13
+// Date          : 2026-12-26
 // Language      : C++
 // Description   : Renderer declarations.
 //
@@ -37,6 +37,8 @@
 #include <vulkan/vk_platform.h>
 #include <vulkan/vulkan_hpp_macros.hpp>
 #include <vulkan/vulkan_raii.hpp>
+
+#include <glm/glm.hpp>
 
 // fallback defines for optional extension names (allow compiling against older headers)
 #ifndef VK_EXT_ROBUSTNESS_2_EXTENSION_NAME
@@ -72,6 +74,30 @@ namespace Neutrino
         std::vector<vk::PresentModeKHR> PresentModes;
     };
     
+     // structure for PBR material properties;
+     // this structure must match the PushConstants structure in the PBR shader
+    struct MaterialProperties 
+    {
+        alignas(16) glm::vec4   baseColorFactor;
+        alignas(4) float        metallicFactor;
+        alignas(4) float        roughnessFactor;
+        alignas(4) int          baseColorTextureSet;
+        alignas(4) int          physicalDescriptorTextureSet;
+        alignas(4) int          normalTextureSet;
+        alignas(4) int          occlusionTextureSet;
+        alignas(4) int          emissiveTextureSet;
+        alignas(4) float        alphaMask;
+        alignas(4) float        alphaMaskCutoff;
+        alignas(16) glm::vec3   emissiveFactor;         // emissive factor for HDR emissive sources
+        alignas(4) float        emissiveStrength;       // KHR_materials_emissive_strength extension
+        alignas(4) float        transmissionFactor;     // KHR_materials_transmission
+        alignas(4) int          useSpecGlossWorkflow;   // 1 if using KHR_materials_pbrSpecularGlossiness
+        alignas(4) float        glossinessFactor;       // SpecGloss glossiness scalar
+        alignas(16) glm::vec3   specularFactor;         // SpecGloss specular color factor
+        alignas(4) float        ior = 1.5f;             // index of refraction
+        alignas(4) bool         hasEmissiveStrengthExtension;
+    };
+
     class Renderer
     {
     public:
@@ -115,6 +141,10 @@ namespace Neutrino
         bool createDescriptorSetLayout();
         // create graphics pipeline for rendering
         bool createGraphicsPipeline();
+        // create descriptor set layout for PBR shader
+        bool createPBRDescriptorSetLayout();
+        // create PBR pipeline for physically based rendering
+        bool createPBRPipeline();
 
         ///////////////////////////////////////////////////////////////////////
         // renderer utils ...
@@ -250,12 +280,26 @@ namespace Neutrino
         std::vector<vk::RenderingAttachmentInfo>    colorAttachments_;
         vk::RenderingAttachmentInfo                 depthAttachment_;
         
-        // descriptor set layouts (declared before pools and sets)
-        vk::raii::DescriptorSetLayout descriptorSetLayout_ { nullptr };
-        
+        // descriptor set layouts (declared before pools and sets) ...
+        vk::raii::DescriptorSetLayout   descriptorSetLayout_ { nullptr };
+        vk::raii::DescriptorSetLayout   pbrDescriptorSetLayout_ { nullptr };
+        vk::raii::DescriptorSetLayout   transparentDescriptorSetLayout_ { nullptr };
+        vk::raii::PipelineLayout        pbrTransparentPipelineLayout_ { nullptr };
+                
         // pipelines ...
         vk::raii::PipelineLayout    pipelineLayout_ { nullptr };
         vk::raii::Pipeline          graphicsPipeline_ { nullptr };
+        vk::raii::PipelineLayout    pbrPipelineLayout_{ nullptr };
+        vk::raii::Pipeline          pbrGraphicsPipeline_ { nullptr };
+        vk::raii::Pipeline          pbrBlendGraphicsPipeline_ { nullptr };
+        // opaque PBR pipeline variant used after a depth pre-pass (depth read-only, compare with pre-pass depth)
+        vk::raii::Pipeline          pbrPrepassGraphicsPipeline_ { nullptr };
+        // reflection PBR pipeline used for mirrored off-screen pass (cull none to avoid winding issues)
+        vk::raii::Pipeline          pbrReflectionGraphicsPipeline_ { nullptr };
+        // specialized pipeline for architectural glass (windows, lamp glass, etc.);
+        // shares descriptor layouts and vertex input with the PBR pipelines but uses
+        // a dedicated fragment shader entry point for more stable glass shading
+        vk::raii::Pipeline          glassGraphicsPipeline_ { nullptr };
 
     };
 }

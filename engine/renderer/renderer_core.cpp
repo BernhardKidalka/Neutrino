@@ -18,7 +18,7 @@
 // Project       : Neutrino Engine
 // File          : Neutrino\engine\renderer\renderer_core.cpp
 // Modifications : B. Kidalka
-// Date          : 2026-12-18
+// Date          : 2026-12-26
 // Language      : C++
 // Description   : Renderer core implementation.
 //
@@ -179,6 +179,13 @@ namespace Neutrino
             return false;
         }
         
+        // create PBR pipeline
+        if (!createPBRPipeline()) 
+        {
+            Logger::Error("Failed to create PBR pipeline");
+            return false;
+        }
+
         initialized_ = true;
         Logger::Info("Renderer initialized successfully.");
         return true;
